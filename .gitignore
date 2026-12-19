@@ -1,0 +1,6 @@
+node_modules
+dist
+.DS_Store
+# Claves y entrenos: nunca salen de tu Mac
+data
+.env

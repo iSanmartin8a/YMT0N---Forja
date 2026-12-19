@@ -1,0 +1,75 @@
+# YMT0N — Forja
+
+Panel estilo RPG que convierte tus entrenos de Hevy y Strava en niveles, atributos, rachas y consejos.
+Funciona en tu ordenador: los entrenos y las claves se guardan en `data/`, que no entra en git.
+
+## Arrancar
+
+Necesita Node 23.6 o superior.
+
+```bash
+npm install
+npm start      # compila y abre http://localhost:4321
+npm run dev    # igual, recargando al editar el código
+npm test
+```
+
+Sin datos conectados enseña un historial de ejemplo, marcado como tal.
+
+## Conectar
+
+| Fuente | API | Archivo |
+|---|---|---|
+| Hevy | Clave de <https://developers.hevy.com/api-key> (Hevy Pro). Tras la primera vez solo baja cambios. | CSV de la app |
+| Strava | Aplicación propia en <https://www.strava.com/settings/api> con dominio `localhost` (con suscripción). | `activities.csv` de tu exportación |
+
+Al abrir el panel se sincroniza solo si han pasado 30 minutos. Un entreno de Hevy que también esté en
+Strava cuenta una vez. Un mismo entreno traído por API y por archivo, también.
+
+**Strava, a tener en cuenta**
+
+- Su [política de API](https://www.strava.com/legal/api_policy) no permite conservar los datos más de 7 días.
+  Cada sincronización los baja enteros y sustituye los anteriores; los caducados se borran.
+- La misma política limita usar los datos para análisis y prohíbe pasarlos a una IA. Forja solo te los
+  enseña a ti y no los envía a ningún sitio. Antes de abrir la app a más gente, consúltalo con Strava.
+- La dirección de la API cambia a `https://api-v3.strava.com`, disponible desde el 4 de enero de 2027.
+  Se ajusta con la variable `STRAVA_API_BASE`.
+
+## Cómo calcula
+
+Todo sale de `buildModel(entrenos, ajustes, hoy)` en `src/core/model.ts`. No se guarda ningún resultado:
+cambiar una regla recalcula todo el historial.
+
+- **Experiencia.** 6 XP por serie efectiva y 1,5 XP por minuto de cardio, ajustado por deporte. A partir de
+  25 series o 120 minutos rinde la mitad. 25 XP por récord (máximo 3 por entreno), 60 XP por misión
+  semanal, 250 por la meta de kilómetros del mes, 1.000 por la del año y hasta 100 XP por semana de racha.
+- **Nivel.** Va de 1 a 100 y vuelve al 1 cada 1 de enero; los años cerrados quedan guardados. Pasar del
+  nivel `n` al siguiente cuesta `100 + 25·(n−1)` XP. Llegar al 100 pide 131.175 XP en un año, unos 2.500
+  por semana: está puesto para que casi nadie llegue. Las misiones y la racha de la semana que cruza el
+  año cuentan para el año de su lunes. La racha de semanas no se reinicia.
+- **Rango.** Uno cada diez niveles, con una pieza de equipo nueva (`src/core/levels.ts`).
+- **Atributos (0–100).** Forma actual, casi todos sobre los últimos 28 días. Suben y bajan.
+  - Fuerza: tu 1RM estimado reciente (Epley, hasta 12 repeticiones) frente a tu récord.
+  - Músculo: series por grupo frente a tu objetivo. Un músculo secundario cuenta media serie.
+  - Resistencia: kilómetros o minutos de cardio por semana frente a tu objetivo.
+  - Equilibrio: empuje/tirón y tren superior/inferior.
+  - Constancia: días entrenados frente a tu objetivo, 8 semanas.
+  - Recuperación: descanso y subida de carga frente a tu media.
+- **Nota global.** Media de los atributos, con pesos distintos según el objetivo (`src/core/goals.ts`).
+- **Racha.** Semanas seguidas, de lunes a domingo, con el mínimo de días que elijas. La semana en curso no la rompe.
+- **Retos.** Citas con fecha que apuntas en el calendario (`data/challenges.json`). Se dan por conseguidos solos
+  con un entreno de ese día, del mismo deporte y con al menos el 95 % de la distancia. No dan XP.
+- **Objetivos.** Cada uno vale desde su fecha, así que cambiarlo no reescribe semanas pasadas.
+- **Kilómetros.** El cardio se mide en minutos (sirve para mezclar deportes) o en kilómetros de un deporte, con
+  metas por semana, mes y año (`src/core/distance.ts`). Cada mes y cada año usan la meta que hubiera al acabar;
+  los que están en curso, la de hoy. Sin meta semanal, la nota usa la parte que toca de la del mes o del año.
+
+Los umbrales son puntos de partida razonables, no consejo médico. Se cambian en Ajustes o en `goals.ts` e `insights.ts`.
+
+## Estructura
+
+```text
+src/core   Lógica pura, sin interfaz: motor, importadores, consejos. Reutilizable en una app de iOS.
+src/ui     React. Panel.tsx son las tarjetas, details.tsx, Hero.tsx y Challenges.tsx sus vistas detalle y scene.ts dibuja al personaje.
+server     Servidor local: claves, sincronización y archivos.
+```
