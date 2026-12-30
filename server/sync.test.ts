@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 import { syncHevy } from './hevy.ts';
-import { createStore, type Store } from './store.ts';
+import { fileStore, type Store } from './store.ts';
 import { freshStrava, syncStrava } from './strava.ts';
 
 let dir = '';
@@ -24,7 +24,7 @@ const network = (answer: (url: URL) => unknown) => {
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'forja-'));
-  store = createStore(dir);
+  store = fileStore(dir);
   calls = [];
 });
 afterEach(() => {
@@ -39,12 +39,12 @@ const apiWorkout = (id: string, title = 'Torso') => ({
 const template = { id: 'T1', primary_muscle_group: 'chest', secondary_muscle_groups: ['triceps', 'cardio'] };
 
 test('Hevy: baja todas las páginas y luego solo los cambios', async () => {
-  store.write('credentials', { hevy: { apiKey: 'prueba' } });
+  await store.write('credentials', { hevy: { apiKey: 'prueba' } });
   network((u) => u.pathname === '/v1/workouts'
     ? { page_count: 2, workouts: [apiWorkout(u.searchParams.get('page') === '1' ? 'a' : 'b')] }
     : { page_count: 1, exercise_templates: [template] });
   await syncHevy(store);
-  const first = store.read('hevy-api')!;
+  const first = (await store.read('hevy-api'))!;
   assert.deepEqual(first.workouts.map((w) => w.id).sort(), ['hevy:a', 'hevy:b']);
   assert.equal(first.workouts[0]!.exercises[0]!.primary, 'pecho');
   assert.deepEqual(first.workouts[0]!.exercises[0]!.secondary, ['triceps']);
@@ -52,41 +52,41 @@ test('Hevy: baja todas las páginas y luego solo los cambios', async () => {
   calls = [];
   network(() => ({ page_count: 1, events: [{ type: 'deleted', id: 'a' }, { type: 'updated', workout: apiWorkout('b', 'Editado') }, { type: 'updated', workout: apiWorkout('a') }] }));
   await syncHevy(store);
-  assert.deepEqual(store.read('hevy-api')!.workouts.map((w) => [w.id, w.name]), [['hevy:b', 'Editado']]);
+  assert.deepEqual((await store.read('hevy-api'))!.workouts.map((w) => [w.id, w.name]), [['hevy:b', 'Editado']]);
   assert.equal(calls.length, 1);
   assert.ok(calls[0]!.includes(`since=${encodeURIComponent(first.lastSync)}`));
 });
 
 test('Hevy: clave rechazada, mensaje claro y datos intactos', async () => {
-  store.write('credentials', { hevy: { apiKey: 'prueba' } });
-  store.write('hevy-api', { lastSync: '2026-12-01T00:00:00Z', workouts: [], templates: {} });
+  await store.write('credentials', { hevy: { apiKey: 'prueba' } });
+  await store.write('hevy-api', { lastSync: '2026-12-01T00:00:00Z', workouts: [], templates: {} });
   network(() => 401);
   await assert.rejects(syncHevy(store), /no acepta la clave/);
-  assert.equal(store.read('hevy-api')!.lastSync, '2026-12-01T00:00:00Z');
+  assert.equal((await store.read('hevy-api'))!.lastSync, '2026-12-01T00:00:00Z');
 });
 
 test('Strava: renueva el token caducado, pagina hasta el final y sustituye lo anterior', async () => {
-  store.write('credentials', { strava: { clientId: '1', clientSecret: 's', refreshToken: 'viejo', accessToken: 'x', expiresAt: 1 } });
+  await store.write('credentials', { strava: { clientId: '1', clientSecret: 's', refreshToken: 'viejo', accessToken: 'x', expiresAt: 1 } });
   const activity = (id: number) => ({ id, name: 'Rodaje', sport_type: 'TrailRun', start_date: '2026-12-13T23:30:00Z', start_date_local: '2026-12-14T00:30:00Z', moving_time: 1800, distance: 5000 });
   network((u) => u.pathname === '/oauth/token' ? { access_token: 'n', refresh_token: 'nuevo', expires_at: 4e9 }
     : u.searchParams.get('page') === '1' ? [activity(1), activity(2)] : []);
-  await syncStrava(store);
-  await syncStrava(store);
-  const cache = store.read('strava-api')!;
+  await syncStrava(store, { clientId: '1', clientSecret: 's' });
+  await syncStrava(store, { clientId: '1', clientSecret: 's' });
+  const cache = (await store.read('strava-api'))!;
   assert.deepEqual(cache.workouts.map((w) => [w.id, w.kind, w.date, w.km]), [['strava:1', 'run', '2026-12-14', 5], ['strava:2', 'run', '2026-12-14', 5]]);
-  assert.equal(store.read('credentials')!.strava!.refreshToken, 'nuevo');
+  assert.deepEqual((await store.read('credentials'))!.strava, { clientId: '1', clientSecret: 's', accessToken: 'n', refreshToken: 'nuevo', expiresAt: 4e9 }); // y conserva su aplicación
   assert.equal(calls.filter((c) => c.startsWith('/oauth')).length, 1);
 });
 
-test('Strava: los datos de la API se borran a los 7 días', () => {
+test('Strava: los datos de la API se borran a los 7 días', async () => {
   const fetchedAt = '2026-12-01T00:00:00Z';
-  store.write('strava-api', { fetchedAt, workouts: [] });
-  assert.ok(freshStrava(store, Date.parse(fetchedAt) + 6.9 * 864e5));
-  assert.equal(freshStrava(store, Date.parse(fetchedAt) + 7 * 864e5), null);
-  assert.equal(store.read('strava-api'), null);
+  await store.write('strava-api', { fetchedAt, workouts: [] });
+  assert.ok(await freshStrava(store, Date.parse(fetchedAt) + 6.9 * 864e5));
+  assert.equal(await freshStrava(store, Date.parse(fetchedAt) + 7 * 864e5), null);
+  assert.equal(await store.read('strava-api'), null);
 });
 
-test('las claves se guardan solo para tu usuario', () => {
-  store.write('credentials', { hevy: { apiKey: 'prueba' } });
+test('las claves se guardan solo para tu usuario', async () => {
+  await store.write('credentials', { hevy: { apiKey: 'prueba' } });
   assert.equal(statSync(join(dir, 'credentials.json')).mode & 0o777, 0o600);
 });

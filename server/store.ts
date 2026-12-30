@@ -2,16 +2,20 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, wri
 import { join } from 'node:path';
 import type { Challenge, Group, Settings, Workout } from '../src/core/types.ts';
 
+/** Aplicación registrada en Google, Strava o Hevy. */
+export type App = { clientId: string; clientSecret: string };
+export type Token = { accessToken: string; refreshToken: string; expiresAt: number }; // en segundos
 export type Credentials = {
-  hevy?: { apiKey: string };
-  strava?: { clientId: string; clientSecret: string; refreshToken?: string; accessToken?: string; expiresAt?: number };
+  hevy?: { apiKey: string } | Token;
+  /** En local también la aplicación de Strava de cada uno. */
+  strava?: Partial<App & Token>;
 };
 export type Muscles = { primary: Group | 'cardio' | null; secondary: Group[] };
 export type HevyCache = { lastSync: string; workouts: Workout[]; templates: Record<string, Muscles> };
 export type StravaCache = { fetchedAt: string; workouts: Workout[] };
 export type Imports = { hevy: Workout[]; strava: Workout[] };
 
-type Files = {
+export type Files = {
   settings: Settings;
   challenges: Challenge[];
   credentials: Credentials;
@@ -20,26 +24,34 @@ type Files = {
   imports: Imports;
 };
 
-export function createStore(dir: string) {
+/** Los datos de una persona: archivos en local, filas en la web (cloud.ts). */
+export type Store = {
+  read<K extends keyof Files>(name: K): Promise<Files[K] | null>;
+  write<K extends keyof Files>(name: K, value: Files[K]): Promise<void>;
+  /** Lee, cambia y guarda sin que otra petición se cuele en medio. */
+  update<K extends keyof Files>(name: K, change: (now: Files[K] | null) => Files[K]): Promise<void>;
+  remove(name: keyof Files): Promise<void>;
+};
+
+export function fileStore(dir: string): Store {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const path = (name: keyof Files) => join(dir, `${name}.json`);
+  const read = <K extends keyof Files>(name: K): Files[K] | null =>
+    existsSync(path(name)) ? (JSON.parse(readFileSync(path(name), 'utf8')) as Files[K]) : null;
+  /** Escribe en un temporal y renombra: si se corta a medias, queda la versión anterior. */
+  const write = <K extends keyof Files>(name: K, value: Files[K]): void => {
+    const tmp = `${path(name)}.tmp`;
+    writeFileSync(tmp, JSON.stringify(value), { mode: 0o600 });
+    chmodSync(tmp, 0o600);
+    renameSync(tmp, path(name));
+  };
   return {
-    read<K extends keyof Files>(name: K): Files[K] | null {
-      return existsSync(path(name)) ? (JSON.parse(readFileSync(path(name), 'utf8')) as Files[K]) : null;
-    },
-    /** Escribe en un temporal y renombra: si se corta a medias, queda la versión anterior. */
-    write<K extends keyof Files>(name: K, value: Files[K]): void {
-      const tmp = `${path(name)}.tmp`;
-      writeFileSync(tmp, JSON.stringify(value), { mode: 0o600 });
-      chmodSync(tmp, 0o600);
-      renameSync(tmp, path(name));
-    },
-    remove(name: keyof Files): void {
-      rmSync(path(name), { force: true });
-    },
+    read: async (name) => read(name),
+    write: async (name, value) => write(name, value),
+    update: async (name, change) => write(name, change(read(name))), // sin await en medio
+    remove: async (name) => rmSync(path(name), { force: true }),
   };
 }
-export type Store = ReturnType<typeof createStore>;
 
 /** Error con un mensaje pensado para enseñarlo en pantalla. */
 export class UserError extends Error {

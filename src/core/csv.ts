@@ -1,3 +1,4 @@
+import { instant } from './dates.ts';
 import { plain } from './muscles.ts';
 
 /** CSV con comillas, saltos de línea dentro de campos y separador por coma o punto y coma. */
@@ -45,11 +46,11 @@ const MONTHS: Record<string, number> = {
   aug: 7, ago: 7, sep: 8, set: 8, oct: 9, nov: 10, dec: 11, dic: 11,
 };
 
-/** Fechas de las exportaciones: ISO, «28 Mar 2025, 17:29» y «Mar 28, 2025, 5:29:11 PM». */
-export function parseDate(raw: string | undefined, utc: boolean): Date | null {
+/** Fechas de las exportaciones: ISO, «28 Mar 2025, 17:29» y «Mar 28, 2025, 5:29:11 PM», en la hora de esa zona. */
+export function parseDate(raw: string | undefined, tz?: string): Date | null {
   const s = plain((raw ?? '').replace(/[\u00a0\u202f]/g, ' '));
   const build = (y: number, mo: number, d: number, h: number, mi: number, se: number) => {
-    const date = utc ? new Date(Date.UTC(y, mo, d, h, mi, se)) : new Date(y, mo, d, h, mi, se);
+    const date = instant(tz, y, mo, d, h, mi, se);
     return Number.isNaN(date.getTime()) ? null : date;
   };
   const iso = /^(\d{4})-(\d{2})-(\d{2})(?:[t ](\d{2}):(\d{2})(?::(\d{2}))?)?/.exec(s);

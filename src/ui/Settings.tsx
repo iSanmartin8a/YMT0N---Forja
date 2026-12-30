@@ -3,13 +3,11 @@ import type { AppState } from '../core/api.ts';
 import { KM_GOALS, KM_KINDS, KM_MAX } from '../core/distance.ts';
 import { changeGoal, GOAL_IDS, goalAt, GOALS } from '../core/goals.ts';
 import { KIND, type GoalId, type Settings, type Targets } from '../core/types.ts';
+import { AccountBox, ConnectionsBox, VisitorBox, when } from './Account.tsx';
 import type { Call } from './App.tsx';
 import { Box, plural, Seg, shortDate } from './ui.tsx';
 
 type Props = { state: AppState; settings: Settings; today: string; busy: string | null; call: Call };
-
-const when = (iso: string | null) =>
-  iso ? `Sincronizado el ${new Date(iso).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : 'Sin sincronizar';
 
 const FIELDS: { key: 'days' | 'strength' | 'sets'; label: string; max: number }[] = [
   { key: 'days', label: 'Días de entreno por semana', max: 7 },
@@ -164,6 +162,7 @@ function StravaBox({ state, busy, call }: Props) {
 function ImportBox({ state, busy, call }: Props) {
   const [over, setOver] = useState(false);
   const [done, setDone] = useState('');
+  const help = (id: 'hevy' | 'strava') => !state.web || !state[id].connected; // con el botón ya puesto, sobra
   const load = async (file: File | undefined) => {
     if (!file) return;
     setDone('');
@@ -171,7 +170,7 @@ function ImportBox({ state, busy, call }: Props) {
   };
   return (
     <Box title="Importar CSV" className="import">
-      <p>Para usar Forja sin las API. Repetir la importación no duplica nada.</p>
+      <p>{state.web ? 'Si no quieres conectar tus cuentas.' : 'Para usar Forja sin las API.'} Repetir la importación no duplica nada.</p>
       <label className={`drop ${over ? 'over' : ''}`}
         onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
         onDrop={(e) => { e.preventDefault(); setOver(false); void load(e.dataTransfer.files[0]); }}>
@@ -180,8 +179,8 @@ function ImportBox({ state, busy, call }: Props) {
       </label>
       <div role="status">{done && <p>{done}</p>}</div>
       <ul className="plainlist">
-        <li><b>Hevy:</b> en la app, Ajustes → Exportar e importar datos → Exportar entrenos.</li>
-        <li><b>Strava:</b> pide tu archivo desde Ajustes → Mi cuenta en la web. Te llega un ZIP: descomprímelo y sube solo <code>activities.csv</code>.</li>
+        {help('hevy') && <li><b>Hevy:</b> en la app, Ajustes → Exportar e importar datos → Exportar entrenos.</li>}
+        {help('strava') && <li><b>Strava:</b> pide tu archivo desde Ajustes → Mi cuenta en la web. Te llega un ZIP: descomprímelo y sube solo <code>activities.csv</code>.</li>}
       </ul>
       {(['hevy', 'strava'] as const).map((k) => state[k].imported > 0 && (
         <p key={k} className="row">
@@ -198,9 +197,9 @@ export function SettingsView(p: Props) {
     <div className="settings">
       <Goal settings={p.settings} today={p.today} busy={p.busy} call={p.call} />
       <div className="stack">
-        <HevyBox {...p} />
-        <StravaBox {...p} />
-        <ImportBox {...p} />
+        {!p.state.web ? <><HevyBox {...p} /><StravaBox {...p} /><ImportBox {...p} /></>
+          : p.state.web.user ? <><ConnectionsBox {...p} /><ImportBox {...p} /><AccountBox {...p} /></>
+          : <VisitorBox state={p.state} />}
       </div>
     </div>
   );

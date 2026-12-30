@@ -22,7 +22,7 @@ const COLS = {
 } as const;
 
 /** `activities.csv` de la exportación de Strava. Las fechas vienen en UTC. */
-export function importStravaCsv(text: string): Workout[] {
+export function importStravaCsv(text: string, tz?: string): Workout[] {
   const [head, ...rows] = parseCsv(text);
   const cols = (head ?? []).map((h) => plain(h));
   const english = cols.includes('activity id');
@@ -39,13 +39,13 @@ export function importStravaCsv(text: string): Workout[] {
     const get = (k: keyof typeof COLS) => (at(k) < 0 ? undefined : r[at(k)]);
     const id = get('id')?.trim();
     if (!id) continue;
-    const start = parseDate(get('date'), true);
+    const start = parseDate(get('date'), 'UTC');
     if (!start) { badDate ||= get('date') ?? ''; continue; }
     const dist = parseNumber(get('distance'));
     const km = dist === null ? null : metres ? dist / 1000 : dist;
     out.push({
       id: `strava:${id}`, source: 'strava', origin: 'file', kind: kindFromSport(get('type') ?? ''),
-      name: get('name')?.trim() || 'Actividad', start: start.toISOString(), date: localDate(start),
+      name: get('name')?.trim() || 'Actividad', start: start.toISOString(), date: localDate(start, tz),
       minutes: (parseNumber(get('moving')) ?? parseNumber(get('elapsed')) ?? 0) / 60,
       exercises: [], km: km || null, elevation: parseNumber(get('elevation')),
       avgHr: parseNumber(get('avgHr')), url: `https://www.strava.com/activities/${id}`,

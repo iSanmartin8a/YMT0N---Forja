@@ -1,9 +1,12 @@
 # YMT0N — Forja
 
 Panel estilo RPG que convierte tus entrenos de Hevy y Strava en niveles, atributos, rachas y consejos.
-Funciona en tu ordenador: los entrenos y las claves se guardan en `data/`, que no entra en git.
+El mismo servidor tiene dos modos:
 
-## Arrancar
+- **Local:** para una persona, sin cuentas. Los entrenos y las claves se guardan en `data/`, que no entra en git.
+- **Web:** cada persona entra con Google y conecta Strava y Hevy con un botón. Los datos van a Postgres (Supabase).
+
+## Arrancar en local
 
 Necesita Node 23.6 o superior.
 
@@ -16,7 +19,7 @@ npm test
 
 Sin datos conectados enseña un historial de ejemplo, marcado como tal.
 
-## Conectar
+## Conectar en local
 
 | Fuente | API | Archivo |
 |---|---|---|
@@ -34,6 +37,36 @@ Strava cuenta una vez. Un mismo entreno traído por API y por archivo, también.
   enseña a ti y no los envía a ningún sitio. Antes de abrir la app a más gente, consúltalo con Strava.
 - La dirección de la API cambia a `https://api-v3.strava.com`, disponible desde el 4 de enero de 2027.
   Se ajusta con la variable `STRAVA_API_BASE`.
+
+## Versión web
+
+Para verla sin cuentas ni claves, con Google, Strava y Hevy simulados y una base de datos que se borra al cerrar:
+
+```bash
+npm run web:prueba    # http://localhost:4322
+```
+
+Para usarla de verdad, copia `.env.example` como `.env`, rellénalo y arranca con `npm run web`. Hace falta:
+
+1. **Supabase:** un proyecto y su cadena de conexión. Las tablas se crean solas al arrancar.
+2. **Google Cloud:** un ID de cliente OAuth de tipo «Aplicación web». Mientras esté en modo de prueba solo
+   entran los correos que añadas como usuarios de prueba.
+3. **Strava:** vale la aplicación que ya uses en local. En su página puedes ampliarla de 1 a 10 personas sin revisión.
+4. **Hevy:** una aplicación OAuth nueva, con los permisos `read-workout` y `read-exercise`. Admite 10 cuentas sin revisión.
+
+En un alojamiento, las mismas variables se ponen en su panel, `FORJA_URL` es la dirección pública y se arranca con
+`npm run build` y `node server/index.ts`. Tiene que ser un solo proceso: es quien evita renovar dos veces a la
+vez el permiso de Hevy, que solo vale una vez.
+
+**Cómo cuida los datos**
+
+- Cada cuenta solo lee lo suyo. Las tablas están fuera de la API pública de Supabase.
+- Los permisos de Strava y Hevy se cifran con `FORJA_SECRET`, y al navegador no llega ninguno.
+- Lo de Strava se borra a los 7 días aunque la persona no vuelva. Desconectar borra lo que llegó por ahí, y borrar
+  la cuenta lo borra todo.
+
+**Pendiente antes de abrirla a más de 10 personas:** confirmar con Strava que se pueden juntar sus datos con los de
+Hevy (sección 5.4), los botones oficiales de Strava, sus avisos automáticos (webhooks) y pedir las dos revisiones.
 
 ## Cómo calcula
 
@@ -71,5 +104,6 @@ Los umbrales son puntos de partida razonables, no consejo médico. Se cambian en
 ```text
 src/core   Lógica pura, sin interfaz: motor, importadores, consejos. Reutilizable en una app de iOS.
 src/ui     React. Panel.tsx son las tarjetas, details.tsx, Hero.tsx y Challenges.tsx sus vistas detalle y scene.ts dibuja al personaje.
-server     Servidor local: claves, sincronización y archivos.
+server     index.ts arranca, http.ts sirve la página y api.ts responde. oauth.ts conecta con Google, Strava y Hevy.
+           store.ts guarda en archivos y cloud.ts en Postgres. fakes.ts y prueba.ts son los servicios simulados.
 ```

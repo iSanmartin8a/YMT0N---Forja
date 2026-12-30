@@ -10,17 +10,22 @@
     "dev": "node server/index.ts --dev",
     "build": "tsc --noEmit && vite build",
     "start": "npm run build && node server/index.ts",
+    "web": "npm run build && node --env-file=.env server/index.ts",
+    "web:prueba": "npm run build && node server/prueba.ts",
     "test": "node --test \"src/**/*.test.ts\" \"server/**/*.test.ts\"",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@fontsource-variable/onest": "^5.3.2",
     "@fontsource/jersey-10": "^5.3.1",
+    "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",

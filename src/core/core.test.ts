@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { challengeFrom } from './challenges.ts';
 import { parseCsv, parseDate, parseNumber } from './csv.ts';
-import { addDays, weekStart } from './dates.ts';
+import { addDays, weekStart, localDate } from './dates.ts';
 import { mergeWorkouts } from './dedupe.ts';
 import { demoWorkouts } from './demo.ts';
 import { KM_XP, validKmGoal, weeklyKm } from './distance.ts';
@@ -174,13 +174,24 @@ test('CSV: comillas, saltos de línea, separador y números', () => {
 });
 
 test('fechas en los formatos de exportación', () => {
-  const iso = (s: string, utc = true) => parseDate(s, utc)?.toISOString();
+  const iso = (s: string, tz = 'UTC') => parseDate(s, tz)?.toISOString();
   assert.equal(iso('28 Mar 2025, 17:29'), '2025-03-28T17:29:00.000Z');
   assert.equal(iso('3 ene 2025, 07:05'), '2025-01-03T07:05:00.000Z');
   assert.equal(iso('Mar 28, 2025, 5:29:11 PM'), '2025-03-28T17:29:11.000Z');
   assert.equal(iso('Dec 1, 2025, 12:05:00\u202fAM'), '2025-12-01T00:05:00.000Z');
   assert.equal(iso('2025-03-28 17:29:00'), '2025-03-28T17:29:00.000Z');
-  assert.equal(parseDate('ayer', true), null);
+  assert.equal(parseDate('ayer', 'UTC'), null);
+});
+
+test('las horas son las de quien entrena, no las del servidor', () => {
+  const at = (s: string, tz: string) => parseDate(s, tz)!.toISOString();
+  assert.equal(at('28 Mar 2026, 23:30', 'Europe/Madrid'), '2026-03-28T22:30:00.000Z');
+  assert.equal(at('29 Mar 2026, 03:30', 'Europe/Madrid'), '2026-03-29T01:30:00.000Z'); // noche del cambio de hora
+  assert.equal(at('25 Oct 2026, 04:00', 'Europe/Madrid'), '2026-10-25T03:00:00.000Z');
+  assert.equal(at('28 Mar 2026, 23:30', 'America/Mexico_City'), '2026-03-29T05:30:00.000Z');
+  const late = new Date('2026-07-01T22:30:00Z');
+  assert.deepEqual(['Europe/Madrid', 'UTC', 'America/Mexico_City'].map((tz) => localDate(late, tz)), ['2026-07-02', '2026-07-01', '2026-07-01']);
+  assert.equal(localDate(late), localDate(late, Intl.DateTimeFormat().resolvedOptions().timeZone));
 });
 
 test('importa el CSV de Hevy', () => {

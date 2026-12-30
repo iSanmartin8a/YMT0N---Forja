@@ -7,7 +7,7 @@ const LB = 0.45359237;
 const MILE = 1609.344;
 
 /** Exportación de Hevy: una fila por serie. Las horas vienen en hora local. */
-export function importHevyCsv(text: string): Workout[] {
+export function importHevyCsv(text: string, tz?: string): Workout[] {
   const [head, ...rows] = parseCsv(text);
   const cols = (head ?? []).map((h) => plain(h));
   const col = (name: string) => cols.indexOf(name);
@@ -21,9 +21,9 @@ export function importHevyCsv(text: string): Workout[] {
   for (const group of groups.values()) {
     const get = (r: string[], name: string) => (col(name) < 0 ? undefined : r[col(name)]);
     const first = group[0]!;
-    const start = parseDate(get(first, 'start_time'), false);
+    const start = parseDate(get(first, 'start_time'), tz);
     if (!start) { badDate ||= get(first, 'start_time') ?? ''; continue; }
-    const end = parseDate(get(first, 'end_time'), false);
+    const end = parseDate(get(first, 'end_time'), tz);
 
     const exercises = new Map<string, Exercise>();
     for (const r of group) {
@@ -46,7 +46,7 @@ export function importHevyCsv(text: string): Workout[] {
     }
     out.push({
       id: `hevy:csv:${start.toISOString()}`, source: 'hevy', origin: 'file', kind: 'strength',
-      name: get(first, 'title')?.trim() || 'Entreno', start: start.toISOString(), date: localDate(start),
+      name: get(first, 'title')?.trim() || 'Entreno', start: start.toISOString(), date: localDate(start, tz),
       minutes: end ? Math.max(0, (end.getTime() - start.getTime()) / 60000) : 0,
       exercises: [...exercises.values()], km: null, elevation: null, avgHr: null, url: null,
     });

@@ -7,4 +7,6 @@ export type AppState = {
   challenges: Challenge[];
   hevy: { connected: boolean; lastSync: string | null; imported: number };
   strava: { configured: boolean; connected: boolean; lastSync: string | null; imported: number };
+  /** Solo en la versión con cuentas. Sin `user` es una visita y ve los datos de ejemplo. */
+  web: { user: string | null; connect: { strava: boolean; hevy: boolean }; contact: string | null } | null;
 };
