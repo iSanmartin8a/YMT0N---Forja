@@ -1,10 +1,29 @@
 # YMT0N — Forja
 
 Panel estilo RPG que convierte tus entrenos de Hevy y Strava en niveles, atributos, rachas y consejos.
-El mismo servidor tiene dos modos:
+El mismo servidor y el mismo panel se usan de tres maneras:
 
+- **Escritorio:** una aplicación para Mac (y Windows, sin probar todavía). Los datos se quedan en el ordenador.
 - **Local:** para una persona, sin cuentas. Los entrenos y las claves se guardan en `data/`, que no entra en git.
 - **Web:** cada persona entra con Google y conecta Strava y Hevy con un botón. Los datos van a Postgres (Supabase).
+
+## Aplicación de escritorio
+
+```bash
+npm run app        # la abre sin empaquetar
+npm run app:mac    # crea los instaladores en release/ (Apple Silicon e Intel)
+npm run app:win    # el de Windows; falta probarlo allí
+```
+
+- **Datos:** en la carpeta de usuario (Ayuda → Abrir la carpeta de datos), no dentro de la app, así que sobreviven a las
+  actualizaciones. En Mac: `~/Library/Application Support/Forja/datos`.
+- **Claves:** cifradas con el llavero de Mac o su equivalente en Windows. Si no se pueden descifrar, se vuelve a conectar.
+- **Privacidad:** el servidor solo escucha en este ordenador y solo responde a la ventana de Forja. La excepción es el
+  permiso de Strava, que se da en el navegador.
+- **Pasar los datos** de la versión local o de otro ordenador: Ajustes → Copia de seguridad.
+- **Sin firmar:** Mac bloquea la primera apertura de una copia descargada. Se permite en Ajustes del Sistema → Privacidad y
+  seguridad → Abrir igualmente. Al cambiar de versión puede pedir permiso para usar el llavero. Firmarla evita las dos cosas.
+- Para probar sin tocar tus datos: `FORJA_DATA=/otra/carpeta npm run app`.
 
 ## Arrancar en local
 
@@ -104,6 +123,7 @@ Los umbrales son puntos de partida razonables, no consejo médico. Se cambian en
 ```text
 src/core   Lógica pura, sin interfaz: motor, importadores, consejos. Reutilizable en una app de iOS.
 src/ui     React. Panel.tsx son las tarjetas, details.tsx, Hero.tsx y Challenges.tsx sus vistas detalle y scene.ts dibuja al personaje.
+desktop    main.ts abre la ventana, cifra las claves y arranca el servidor por dentro.
 server     index.ts arranca, http.ts sirve la página y api.ts responde. oauth.ts conecta con Google, Strava y Hevy.
-           store.ts guarda en archivos y cloud.ts en Postgres. fakes.ts y prueba.ts son los servicios simulados.
+           store.ts guarda en archivos y cloud.ts en Postgres. backup.ts hace y recupera copias. fakes.ts y prueba.ts son los servicios simulados.
 ```

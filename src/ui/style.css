@@ -414,6 +414,27 @@ td { padding: .4rem .8rem .4rem 0; border-top: 1px solid var(--track); }
 .privacy p { margin-bottom: 10px; }
 .privacy ul { display: grid; gap: 7px; margin-bottom: 12px; padding-left: 1.2rem; list-style: disc; }
 
+/* Asistentes de conexión */
+dialog:has(.wizard) { width: min(620px, calc(100vw - 32px)); }
+.wizard, .wizard form { display: grid; gap: 14px; }
+.wizard > .btn { justify-self: start; }
+.settings .wizard p { margin: 0; }
+.wizard h3 { margin-bottom: 4px; }
+.wizard label { display: grid; gap: 5px; font-size: .875rem; }
+.wizard > ol:not(.progress) { display: grid; gap: 18px; list-style: decimal; padding-left: 1.3rem; }
+.wizard ol .btn { margin-top: 8px; }
+.wizard .end { justify-content: flex-end; }
+.progress { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.progress li { padding-top: 8px; border-top: 4px solid var(--track); color: var(--soft); font-size: .875rem; }
+.progress b { margin-right: .4rem; font: 400 1.2rem/1 var(--pixel); }
+.progress .done { border-color: var(--good); }
+.progress [aria-current] { border-color: var(--gold); color: var(--ink); }
+.copies { display: grid; gap: 6px; }
+.copies li { display: grid; grid-template-columns: minmax(0, 1fr) auto 4.2rem; align-items: center; gap: 10px; padding: 8px 12px; background: var(--raised); border-radius: 4px; }
+.copies code { background: var(--bg); user-select: all; }
+.filelink { cursor: pointer; }
+.filelink:has(:focus-visible) { outline: 2px solid var(--gold); outline-offset: 2px; }
+
 /* Ventana baja */
 @media (max-height: 720px) {
   .sheet { padding: 16px 26px 18px; }
@@ -437,7 +458,12 @@ td { padding: .4rem .8rem .4rem 0; border-top: 1px solid var(--track); }
   .cardio-goal .row { margin-bottom: 9px; gap: 8px; }
   .cardio-goal .seg button { padding-inline: .5rem; }
   .cardio-goal .fields { clear: left; }
-  .drop { padding: 10px 1rem; margin-bottom: 8px; }
+  .drop { padding: 7px 1rem; margin-bottom: 8px; }
+  .stack { gap: 8px; }
+  .settings .stack .card { padding-block: 9px 10px; }
+  .connections { gap: 6px; }
+  .connections li { padding: 5px 12px; }
+  .stack .plainlist { gap: 2px; line-height: 1.35; }
   .settings input:not([type='radio'], [type='file']) { padding: .35rem .6rem; }
   .panel { grid-template-rows: minmax(0, 1.22fr) minmax(0, 1fr) minmax(0, .9fr); }
   .card { padding: 12px 16px 13px; }

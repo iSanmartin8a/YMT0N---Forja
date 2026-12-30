@@ -3,6 +3,7 @@ import type { AppState } from '../core/api.ts';
 import type { Call } from './App.tsx';
 import { Brand } from './brands.tsx';
 import { Box } from './ui.tsx';
+import { HevyWizard, StravaWizard } from './Wizard.tsx';
 
 type Props = { state: AppState; busy: string | null; call: Call };
 const NAMES = { strava: 'Strava', hevy: 'Hevy' } as const;
@@ -29,7 +30,12 @@ export function VisitorBox({ state }: { state: AppState }) {
   );
 }
 
+const NEEDS = { strava: 'Requiere suscripción', hevy: 'Requiere Hevy Pro' } as const;
+
+/** En la web, un botón que lleva a cada servicio; en local, un asistente para poner las claves propias. */
 export function ConnectionsBox({ state, busy, call }: Props) {
+  const [wizard, setWizard] = useState<'strava' | 'hevy' | null>(null);
+  const Wizard = wizard === 'strava' ? StravaWizard : HevyWizard;
   return (
     <Box title="Conexiones">
       <ul className="connections">
@@ -39,17 +45,19 @@ export function ConnectionsBox({ state, busy, call }: Props) {
           return (
             <li key={id}>
               <Brand id={id} />
-              <div><b>{NAMES[id]}</b><span className="muted">{connected ? when(lastSync) : state.web!.connect[id] ? 'Sin conectar' : 'Todavía no disponible: importa su CSV'}</span></div>
+              <div><b>{NAMES[id]}</b><span className="muted">{connected ? when(lastSync) : !state.web ? (id === 'strava' && state.strava.configured ? 'Falta dar permiso en Strava' : NEEDS[id]) : state.web.connect[id] ? 'Sin conectar' : 'Todavía no disponible: importa su CSV'}</span></div>
               {connected ? (
                 <span className="row">
                   <button className="link" disabled={!!busy} onClick={() => call('DELETE', `/api/${id}`)}>Desconectar</button>
                   <button className="btn quiet" disabled={!!busy} onClick={() => call('POST', `/api/sync/${id}`)}>{syncing ? 'Sincronizando…' : 'Sincronizar'}</button>
                 </span>
-              ) : state.web!.connect[id] && <a className={`btn connect ${id}`} href={`/api/${id}/connect`}>Conectar {NAMES[id]}</a>}
+              ) : !state.web ? <button className={`btn connect ${id}`} disabled={!!busy} onClick={() => setWizard(id)}>Conectar {NAMES[id]}</button>
+                : state.web.connect[id] && <a className={`btn connect ${id}`} href={`/api/${id}/connect`}>Conectar {NAMES[id]}</a>}
             </li>
           );
         })}
       </ul>
+      {wizard && <Wizard state={state} busy={busy} call={call} onClose={() => setWizard(null)} />}
     </Box>
   );
 }

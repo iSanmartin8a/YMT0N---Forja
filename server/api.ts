@@ -8,6 +8,7 @@ import { importHevyCsv } from '../src/core/importHevy.ts';
 import { importStravaCsv } from '../src/core/importStrava.ts';
 import { lookFrom } from '../src/core/look.ts';
 import type { Settings, Workout } from '../src/core/types.ts';
+import { makeBackup, restoreBackup } from './backup.ts';
 import { cloudStore, deleteUser, findUser, signIn, type Db } from './cloud.ts';
 import { checkKey, syncHevy } from './hevy.ts';
 import { authorizeUrl, connect, forget, googleUser, Revoked, revokeStrava, SERVICES, type Service, type Source } from './oauth.ts';
@@ -17,8 +18,13 @@ import { freshStrava, syncStrava } from './strava.ts';
 
 /** Versión con cuentas: una base de datos y las aplicaciones de Forja en cada servicio. */
 export type Web = { db: Db; secret: string; google: App; strava?: App; hevy?: App; contact?: string };
+/**
+ * La aplicación de escritorio. Solo su ventana conoce `key`. El permiso de Strava se da en el
+ * navegador, así que al terminar hay que avisar a la ventana con `done`.
+ */
+export type Desktop = { key: string; done(notice: string): void };
 /** Sin `web` es la versión local: una sola persona, sin entrar y con los datos en `local`. */
-export type Config = { origin: string } & ({ local: Store; web?: undefined } | { web: Web; local?: undefined });
+export type Config = { origin: string } & ({ local: Store; desktop?: Desktop; web?: undefined } | { web: Web; local?: undefined; desktop?: undefined });
 type Session = { id: string; email: string | null; store: Store };
 
 const MONTH = 30 * 86400;
@@ -53,7 +59,7 @@ function validSettings(v: unknown): Settings {
 
 const none = { hevy: [], strava: [] };
 
-export function createApi({ origin, local, web }: Config) {
+export function createApi({ origin, local, web, desktop }: Config) {
   const { host, protocol } = new URL(origin);
   const secure = protocol === 'https:';
   const secrets = createSecrets(web?.secret ?? randomBytes(32).toString('hex'));
@@ -94,6 +100,7 @@ export function createApi({ origin, local, web }: Config) {
         lastSync: strava?.fetchedAt ?? null, imported: files.strava.length,
       },
       web: web ? { user: s?.email ?? null, connect: { strava: !!web.strava, hevy: !!web.hevy }, contact: web.contact ?? null } : null,
+      desktop: !!desktop,
     };
   }
 
@@ -136,10 +143,17 @@ export function createApi({ origin, local, web }: Config) {
   async function visit(req: IncomingMessage, res: ServerResponse, url: URL, service: Service, step: string): Promise<void> {
     const go = (to: string) => { res.writeHead(302, { location: to, 'cache-control': 'no-store' }).end(); };
     if (req.headers.host !== host) return go(origin + url.pathname + url.search); // la cookie es de un solo dominio
+    const end = (notice: string) => {
+      if (!desktop) return go(`/?aviso=${notice}`);
+      desktop.done(notice);
+      const title = notice.endsWith('-conectado') ? 'Conexión completada' : 'No se ha completado la conexión';
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'" }).end(
+        `<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Forja</title><body style="margin:0;min-height:100vh;display:grid;place-content:center;text-align:center;background:#0b0f24;color:#eef0ff;font:18px/1.5 system-ui"><h1 style="font-size:1.6rem;margin:0">${title}</h1><p>Vuelve a la ventana de Forja. Ya puedes cerrar esta pestaña.</p></body></html>`);
+    };
     const s = await session(req);
-    if (!s && service !== 'google') return go('/?aviso=sin-sesion');
+    if (!s && service !== 'google') return end('sin-sesion');
     const app = await appOf(service, s);
-    if (!app) return go(`/?aviso=${service}-sin-configurar`);
+    if (!app) return end(`${service}-sin-configurar`);
     const redirect = `${origin}/api/${service}/callback`;
 
     if (step === 'connect') {
@@ -152,19 +166,19 @@ export function createApi({ origin, local, web }: Config) {
     setCookie(res, 'permiso', '', 0);
     const code = url.searchParams.get('code');
     const same = flow && flow.service === service && flow.state === url.searchParams.get('state') && (service === 'google' || flow.uid === s?.id);
-    if (!same || !code) return go(`/?aviso=${service}-cancelado`);
-    if (service === 'strava' && !url.searchParams.get('scope')?.includes('activity:read')) return go('/?aviso=strava-sin-permiso');
+    if (!same || !code) return end(`${service}-cancelado`);
+    if (service === 'strava' && !url.searchParams.get('scope')?.includes('activity:read')) return end('strava-sin-permiso');
     try {
       if (service === 'google') {
         const user = await googleUser(app, code, redirect, flow.verifier);
         startSession(res, (await signIn(web!.db, user.id, user.email)).id);
-        return go('/?aviso=google-conectado');
+        return end('google-conectado');
       }
       await connect(s!.store, service, app, code);
-      return go(`/?aviso=${service}-conectado`);
+      return end(`${service}-conectado`);
     } catch (e) {
       console.error(e);
-      return go(`/?aviso=${service}-error`);
+      return end(`${service}-error`);
     }
   }
 
@@ -181,6 +195,8 @@ export function createApi({ origin, local, web }: Config) {
       return json(res, 200, await state(s));
     }
     if (!s) throw new UserError('Entra con tu cuenta para guardar cambios.', 401);
+
+    if (local && route === 'GET /api/backup') return json(res, 200, await makeBackup(s.store));
 
     switch (route) {
       case 'PUT /api/settings': await s.store.write('settings', validSettings(await body(req))); break;
@@ -253,6 +269,8 @@ export function createApi({ origin, local, web }: Config) {
       const clientSecret = text(b.clientSecret, 'el Client Secret');
       await s.store.update('credentials', (c) => ({ ...c, strava: { clientId, clientSecret } }));
       await s.store.remove('strava-api');
+    } else if (route === 'POST /api/restore') {
+      await restoreBackup(s.store, (await body(req)).backup, validSettings);
     } else throw new UserError('No existe.', 404);
     return s;
   }

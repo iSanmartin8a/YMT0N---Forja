@@ -3,7 +3,7 @@ import type { AppState } from '../core/api.ts';
 import { KM_GOALS, KM_KINDS, KM_MAX } from '../core/distance.ts';
 import { changeGoal, GOAL_IDS, goalAt, GOALS } from '../core/goals.ts';
 import { KIND, type GoalId, type Settings, type Targets } from '../core/types.ts';
-import { AccountBox, ConnectionsBox, VisitorBox, when } from './Account.tsx';
+import { AccountBox, ConnectionsBox, VisitorBox } from './Account.tsx';
 import type { Call } from './App.tsx';
 import { Box, plural, Seg, shortDate } from './ui.tsx';
 
@@ -99,70 +99,10 @@ function Goal({ settings, today, busy, call }: Omit<Props, 'state'>) {
   );
 }
 
-function HevyBox({ state, busy, call }: Props) {
-  const [key, setKey] = useState('');
-  const save = async (e: FormEvent) => {
-    e.preventDefault();
-    if (await call('PUT', '/api/hevy', { apiKey: key })) { setKey(''); await call('POST', '/api/sync/hevy'); }
-  };
-  return (
-    <Box title="Hevy" aside={<span className="muted">{state.hevy.connected ? when(state.hevy.lastSync) : 'Sin conectar'}</span>}>
-      {state.hevy.connected ? (
-        <p className="row">
-          <button className="btn quiet" disabled={!!busy} onClick={() => call('POST', '/api/sync/hevy')}>{busy === '/api/sync/hevy' ? 'Sincronizando…' : 'Sincronizar Hevy'}</button>
-          <button className="link" disabled={!!busy} onClick={() => call('DELETE', '/api/hevy')}>Desconectar</button>
-        </p>
-      ) : (
-        <form onSubmit={save}>
-          <p>Crea tu clave en <a href="https://developers.hevy.com/api-key" target="_blank" rel="noreferrer">developers.hevy.com</a> (necesitas Hevy Pro). Se guarda solo en este ordenador.</p>
-          <div className="inline">
-            <label>Clave de API de Hevy<input type="password" autoComplete="off" required value={key} onChange={(e) => setKey(e.target.value)} /></label>
-            <button className="btn" disabled={!!busy}>{busy?.includes('hevy') ? 'Conectando…' : 'Conectar Hevy'}</button>
-          </div>
-        </form>
-      )}
-    </Box>
-  );
-}
-
-function StravaBox({ state, busy, call }: Props) {
-  const [clientId, setId] = useState('');
-  const [clientSecret, setSecret] = useState('');
-  const save = async (e: FormEvent) => {
-    e.preventDefault();
-    if (await call('PUT', '/api/strava', { clientId, clientSecret })) location.href = '/api/strava/connect';
-  };
-  const s = state.strava;
-  return (
-    <Box title="Strava" aside={<span className="muted">{s.connected ? when(s.lastSync) : 'Sin conectar'}</span>}>
-      {s.connected || s.configured ? (
-        <>
-          <p className="row">
-            {s.connected
-              ? <button className="btn quiet" disabled={!!busy} onClick={() => call('POST', '/api/sync/strava')}>{busy === '/api/sync/strava' ? 'Sincronizando…' : 'Sincronizar Strava'}</button>
-              : <a className="btn" href="/api/strava/connect">Dar permiso en Strava</a>}
-            <button className="link" disabled={!!busy} onClick={() => call('DELETE', '/api/strava')}>Desconectar</button>
-          </p>
-          <p className="muted">Strava no deja guardar sus datos más de 7 días, así que cada sincronización los baja enteros otra vez.</p>
-        </>
-      ) : (
-        <form onSubmit={save}>
-          <p>Crea tu aplicación en <a href="https://www.strava.com/settings/api" target="_blank" rel="noreferrer">strava.com/settings/api</a> (necesitas suscripción) con <code>localhost</code> como dominio de devolución de llamada.</p>
-          <div className="inline">
-            <label>Client ID<input inputMode="numeric" autoComplete="off" required value={clientId} onChange={(e) => setId(e.target.value)} /></label>
-            <label>Client Secret<input type="password" autoComplete="off" required value={clientSecret} onChange={(e) => setSecret(e.target.value)} /></label>
-            <button className="btn" disabled={!!busy}>Conectar Strava</button>
-          </div>
-        </form>
-      )}
-    </Box>
-  );
-}
-
 function ImportBox({ state, busy, call }: Props) {
   const [over, setOver] = useState(false);
   const [done, setDone] = useState('');
-  const help = (id: 'hevy' | 'strava') => !state.web || !state[id].connected; // con el botón ya puesto, sobra
+  const help = (id: 'hevy' | 'strava') => !state[id].connected; // si ya está conectado, sobra
   const load = async (file: File | undefined) => {
     if (!file) return;
     setDone('');
@@ -170,7 +110,7 @@ function ImportBox({ state, busy, call }: Props) {
   };
   return (
     <Box title="Importar CSV" className="import">
-      <p>{state.web ? 'Si no quieres conectar tus cuentas.' : 'Para usar Forja sin las API.'} Repetir la importación no duplica nada.</p>
+      <p>{state.web ? 'Si no quieres conectar tus cuentas.' : 'Lo más fácil: sin claves ni suscripción.'} Repetirlo no duplica nada.</p>
       <label className={`drop ${over ? 'over' : ''}`}
         onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
         onDrop={(e) => { e.preventDefault(); setOver(false); void load(e.dataTransfer.files[0]); }}>
@@ -192,12 +132,51 @@ function ImportBox({ state, busy, call }: Props) {
   );
 }
 
+/** Copia de los datos, para cambiar de ordenador o pasar de la versión del navegador a la aplicación. */
+function BackupBox({ busy, call }: Props) {
+  const [file, setFile] = useState<{ name: string; backup: unknown } | null>(null);
+  const [said, setSaid] = useState('');
+  const save = async () => {
+    setSaid('');
+    const res = await fetch('/api/backup').catch(() => null);
+    if (!res?.ok) return setSaid('No se ha podido crear la copia. Prueba otra vez.');
+    const url = URL.createObjectURL(await res.blob());
+    Object.assign(document.createElement('a'), { href: url, download: `forja-${new Date().toISOString().slice(0, 10)}.json` }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  };
+  const choose = async (f: File | undefined) => {
+    if (!f) return;
+    setSaid('');
+    try { setFile({ name: f.name, backup: JSON.parse(await f.text()) }); } catch { setSaid('Ese archivo no es una copia de Forja.'); }
+  };
+  const restore = async () => { if (await call('POST', '/api/restore', { backup: file!.backup })) setSaid('Copia recuperada.'); setFile(null); };
+  return (
+    <Box title="Copia de seguridad" className="backup">
+      {file ? (
+        <>
+          <p>«{file.name}» sustituye tus ajustes y tus retos, y añade los entrenos que te falten.</p>
+          <p className="row"><button className="btn" disabled={!!busy} onClick={restore}>Recuperar</button><button className="btn quiet" onClick={() => setFile(null)}>Cancelar</button></p>
+        </>
+      ) : (
+        <>
+          <p>Entrenos, ajustes y retos. No incluye tus claves ni lo descargado de Strava.</p>
+          <p className="row">
+            <button className="btn quiet" disabled={!!busy} onClick={save}>Guardar copia</button>
+            <label className="filelink"><input className="sr" type="file" accept=".json,application/json" onChange={(e) => { void choose(e.target.files?.[0]); e.target.value = ''; }} /><span className="link">Recuperar una copia</span></label>
+          </p>
+        </>
+      )}
+      <div role="status">{said && <p>{said}</p>}</div>
+    </Box>
+  );
+}
+
 export function SettingsView(p: Props) {
   return (
     <div className="settings">
       <Goal settings={p.settings} today={p.today} busy={p.busy} call={p.call} />
       <div className="stack">
-        {!p.state.web ? <><HevyBox {...p} /><StravaBox {...p} /><ImportBox {...p} /></>
+        {!p.state.web ? <><ConnectionsBox {...p} /><ImportBox {...p} /><BackupBox {...p} /></>
           : p.state.web.user ? <><ConnectionsBox {...p} /><ImportBox {...p} /><AccountBox {...p} /></>
           : <VisitorBox state={p.state} />}
       </div>

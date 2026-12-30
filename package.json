@@ -1,5 +1,7 @@
 {
   "name": "forja",
+  "productName": "Forja",
+  "description": "Tus entrenos de Hevy y Strava, como un videojuego de rol.",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -13,7 +15,12 @@
     "web": "npm run build && node --env-file=.env server/index.ts",
     "web:prueba": "npm run build && node server/prueba.ts",
     "test": "node --test \"src/**/*.test.ts\" \"server/**/*.test.ts\"",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "app": "npm run app:build && electron .",
+    "app:build": "npm run build && vite build -c vite.desktop.ts",
+    "app:mac": "npm run app:build && electron-builder --mac --publish never",
+    "app:win": "npm run app:build && electron-builder --win --publish never",
+    "icon": "node scripts/icon.ts"
   },
   "dependencies": {
     "@fontsource-variable/onest": "^5.3.2",
@@ -29,7 +36,58 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "electron": "^45.8.3",
+    "electron-builder": "^26.18.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.4"
+  },
+  "main": "dist-desktop/main.js",
+  "build": {
+    "appId": "app.forja.escritorio",
+    "productName": "Forja",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**",
+      "dist-desktop/**",
+      "package.json",
+      "!node_modules/**"
+    ],
+    "artifactName": "Forja-${version}-${os}-${arch}.${ext}",
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "onlyLoadAppFromAsar": true
+    },
+    "mac": {
+      "category": "public.app-category.healthcare-fitness",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ]
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false
+    }
   }
 }

@@ -40,6 +40,11 @@ export async function createForja(config: Config, dev = false): Promise<Server> 
       const url = new URL(req.url ?? '/', config.origin);
       // En local, solo este ordenador: ni otras webs abiertas en el navegador ni dominios que apunten aquí.
       if (config.local && !/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host ?? '')) { res.writeHead(403).end(); return; }
+      // En la app de escritorio, al navegador solo le toca el permiso de Strava.
+      if (config.desktop && req.headers['x-forja-ventana'] !== config.desktop.key && !/^\/api\/strava\/(connect|callback)$/.test(url.pathname)) {
+        res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' }).end('Abre Forja desde su aplicación.');
+        return;
+      }
       if (url.pathname.startsWith('/api/')) await api(req, res, url);
       else if (vite) vite.middlewares(req, res);
       else serveStatic(res, url.pathname);
@@ -49,6 +54,7 @@ export async function createForja(config: Config, dev = false): Promise<Server> 
       const network = (e instanceof TypeError && e.message === 'fetch failed') || (e instanceof Error && e.name === 'TimeoutError');
       const message = known ? e.message
         : network ? 'No hay conexión con el servicio. Revisa tu red y prueba otra vez.'
+        : config.desktop ? 'Algo ha fallado en Forja. Ciérrala, ábrela y prueba otra vez.'
         : config.local ? 'Algo ha fallado en el servidor local. Mira la terminal.' : 'Algo ha fallado en Forja. Prueba otra vez en un rato.';
       if (!res.headersSent) json(res, known ? e.status : 500, { error: message });
       else res.end();

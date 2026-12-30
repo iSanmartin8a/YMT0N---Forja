@@ -12,7 +12,7 @@ import { raceFacts } from './Challenges.tsx';
 import { Panel, type Open } from './Panel.tsx';
 import { Flag, Refresh } from './parts.tsx';
 import { SettingsView } from './Settings.tsx';
-import { countdown, TipLayer } from './ui.tsx';
+import { countdown, plural, TipLayer } from './ui.tsx';
 
 export type Call = (method: string, path: string, body?: unknown) => Promise<boolean>;
 type View = 'panel' | 'ajustes' | 'privacidad';
@@ -57,9 +57,10 @@ export function App() {
   const web = state?.web; // solo en la versión con cuentas
   const visitor = !!web && !web.user;
   const lost = useRef('');
+  const latest = useRef<AppState | null>(null);
   useEffect(() => {
-    lost.current = web ? 'No llego a Forja. Comprueba tu conexión y prueba otra vez.' : 'No llego al servidor de Forja. Comprueba que sigue abierto en la terminal.';
-  }, [web]);
+    lost.current = state?.desktop ? 'Forja ha dejado de responder. Ciérrala y vuelve a abrirla.' : web ? 'No llego a Forja. Comprueba tu conexión y prueba otra vez.' : 'No llego al servidor de Forja. Comprueba que sigue abierto en la terminal.';
+  }, [web, state?.desktop]);
 
   const call = useCallback<Call>(async (method, path, body) => {
     setBusy(path);
@@ -75,6 +76,7 @@ export function App() {
         throw new Error(data.error ?? 'Algo ha fallado.');
       }
       setState(data);
+      latest.current = data;
       setNotice((n) => (n?.keep && (!data.web || data.web.user) ? n : null)); // al salir de la cuenta no queda nada suyo
       return true;
     } catch (e) {
@@ -103,7 +105,13 @@ export function App() {
       if (missing && (/^(strava|hevy)-/.test(code ?? '') || (code === 'google-conectado' && !s.workouts.length))) setView('ajustes');
       const stale = (at: string | null) => !at || Date.now() - Date.parse(at) > RESYNC;
       if (s.hevy.connected && stale(s.hevy.lastSync) && !(await call('POST', '/api/sync/hevy'))) return;
-      if (s.strava.connected && stale(s.strava.lastSync)) await call('POST', '/api/sync/strava');
+      // En local, si el permiso no ha salido, el asistente está en Ajustes.
+      if (!s.web && /^strava-/.test(code ?? '') && !s.strava.connected) setView('ajustes');
+      if (!s.strava.connected || !stale(s.strava.lastSync) || !(await call('POST', '/api/sync/strava'))) return;
+      if (code === 'strava-conectado') {
+        const n = latest.current!.workouts.filter((w) => w.source === 'strava' && w.origin === 'api').length;
+        setNotice({ text: n ? `Strava está conectado: ${plural(n, 'actividad', 'actividades')} en tu historial.` : 'Strava está conectado, pero no tiene ninguna actividad.', error: false });
+      }
     })();
   }, [call]);
 

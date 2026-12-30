@@ -33,15 +33,28 @@ export type Store = {
   remove(name: keyof Files): Promise<void>;
 };
 
-export function fileStore(dir: string): Store {
+/** Cifra las claves con el almacén del sistema. Solo lo hay en la aplicación de escritorio. */
+export type Vault = { seal(text: string): string; open(sealed: string): string };
+
+export function fileStore(dir: string, vault?: Vault): Store {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const path = (name: keyof Files) => join(dir, `${name}.json`);
-  const read = <K extends keyof Files>(name: K): Files[K] | null =>
-    existsSync(path(name)) ? (JSON.parse(readFileSync(path(name), 'utf8')) as Files[K]) : null;
+  const read = <K extends keyof Files>(name: K): Files[K] | null => {
+    if (!existsSync(path(name))) return null;
+    const value = JSON.parse(readFileSync(path(name), 'utf8')) as Files[K] | { sealed: string };
+    if (!vault || name !== 'credentials' || !('sealed' in value)) return value as Files[K];
+    try {
+      return JSON.parse(vault.open(value.sealed)) as Files[K];
+    } catch {
+      console.error('No se han podido descifrar las claves: hay que volver a conectar las cuentas.');
+      return null;
+    }
+  };
   /** Escribe en un temporal y renombra: si se corta a medias, queda la versión anterior. */
   const write = <K extends keyof Files>(name: K, value: Files[K]): void => {
     const tmp = `${path(name)}.tmp`;
-    writeFileSync(tmp, JSON.stringify(value), { mode: 0o600 });
+    const text = JSON.stringify(value);
+    writeFileSync(tmp, vault && name === 'credentials' ? JSON.stringify({ sealed: vault.seal(text) }) : text, { mode: 0o600 });
     chmodSync(tmp, 0o600);
     renameSync(tmp, path(name));
   };
