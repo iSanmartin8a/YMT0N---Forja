@@ -1,7 +1,32 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "forja", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 4321 },
-    { "name": "forja-web-prueba", "runtimeExecutable": "npm", "runtimeArgs": ["run", "web:prueba"], "port": 4322 }
+    {
+      "name": "forja",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
+      "port": 4321
+    },
+    {
+      "name": "forja-web-prueba",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "web:prueba"
+      ],
+      "port": 4322
+    },
+    {
+      "name": "forja-landing",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "landing"
+      ],
+      "port": 4340
+    }
   ]
 }

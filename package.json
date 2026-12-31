@@ -20,7 +20,9 @@
     "app:build": "npm run build && vite build -c vite.desktop.ts",
     "app:mac": "npm run app:build && electron-builder --mac --publish never",
     "app:win": "npm run app:build && electron-builder --win --publish never",
-    "icon": "node scripts/icon.ts"
+    "icon": "node scripts/icon.ts",
+    "landing": "vite -c vite.landing.ts",
+    "landing:build": "tsc --noEmit && vite build -c vite.landing.ts"
   },
   "dependencies": {
     "@fontsource-variable/onest": "^5.3.2",

@@ -12,7 +12,7 @@ El mismo servidor y el mismo panel se usan de tres maneras:
 ```bash
 npm run app        # la abre sin empaquetar
 npm run app:mac    # crea los instaladores en release/ (Apple Silicon e Intel)
-npm run app:win    # el de Windows; falta probarlo allí
+npm run app:win    # el de Windows; se crea también desde Mac, pero falta probarlo allí
 ```
 
 - **Datos:** en la carpeta de usuario (Ayuda → Abrir la carpeta de datos), no dentro de la app, así que sobreviven a las
@@ -24,6 +24,23 @@ npm run app:win    # el de Windows; falta probarlo allí
 - **Sin firmar:** Mac bloquea la primera apertura de una copia descargada. Se permite en Ajustes del Sistema → Privacidad y
   seguridad → Abrir igualmente. Al cambiar de versión puede pedir permiso para usar el llavero. Firmarla evita las dos cosas.
 - Para probar sin tocar tus datos: `FORJA_DATA=/otra/carpeta npm run app`.
+
+## Página de descarga
+
+```bash
+npm run landing          # http://localhost:4340, recargando al editar
+npm run landing:build    # página estática en dist-landing/, para cualquier alojamiento
+```
+
+El panel de ejemplo es el de la aplicación, sin servidor y con un historial inventado. Los botones dicen «Próximamente»
+hasta que se compila con la dirección de los instaladores (`VITE_DOWNLOADS=https://… npm run landing:build`) y esa versión
+está marcada como probada (`ready` en `landing/downloads.ts`).
+
+Se publica en `sanmartin8a.dev/forja` desde el repositorio del portfolio: compilar y copiar el resultado a su `public/forja/`.
+
+```bash
+LANDING_BASE=/forja/ npm run landing:build
+```
 
 ## Arrancar en local
 
@@ -124,6 +141,7 @@ Los umbrales son puntos de partida razonables, no consejo médico. Se cambian en
 src/core   Lógica pura, sin interfaz: motor, importadores, consejos. Reutilizable en una app de iOS.
 src/ui     React. Panel.tsx son las tarjetas, details.tsx, Hero.tsx y Challenges.tsx sus vistas detalle y scene.ts dibuja al personaje.
 desktop    main.ts abre la ventana, cifra las claves y arranca el servidor por dentro.
+landing    Página de descarga: main.tsx es la portada, demo.tsx el panel de ejemplo.
 server     index.ts arranca, http.ts sirve la página y api.ts responde. oauth.ts conecta con Google, Strava y Hevy.
            store.ts guarda en archivos y cloud.ts en Postgres. backup.ts hace y recupera copias. fakes.ts y prueba.ts son los servicios simulados.
 ```

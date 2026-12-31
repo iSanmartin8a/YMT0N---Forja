@@ -16,5 +16,5 @@
     "noEmit": true,
     "types": ["node", "vite/client"]
   },
-  "include": ["src", "server", "desktop", "scripts", "vite.config.ts", "vite.desktop.ts"]
+  "include": ["src", "server", "desktop", "scripts", "landing", "vite.config.ts", "vite.desktop.ts", "vite.landing.ts"]
 }
