@@ -39,7 +39,7 @@ está marcada como probada (`ready` en `landing/downloads.ts`).
 Se publica en `sanmartin8a.dev/forja` desde el repositorio del portfolio: compilar y copiar el resultado a su `public/forja/`.
 
 ```bash
-LANDING_BASE=/forja/ npm run landing:build
+LANDING_BASE=/forja/ VITE_DOWNLOADS=https://github.com/iSanmartin8a/YMT0N---Forja/releases/download/v0.1.0 npm run landing:build
 ```
 
 ## Arrancar en local
