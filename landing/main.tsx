@@ -37,7 +37,13 @@ function Landing() {
   return (
     <div className="land">
       <header className="l-top">
-        <a className="l-logo" href="#inicio">Forja</a>
+        <p className="l-brand">
+          <a className="l-logo" href="#inicio">Forja</a>
+          <a className="l-by" href="https://sanmartin8a.dev/" aria-label="Portfolio de @sanmartin8a">
+            @sanmartin8a
+            <svg viewBox="0 0 12 12" width="11" height="11" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M3 9 9 3M4 3h5v5" /></svg>
+          </a>
+        </p>
         <nav aria-label="Secciones"><a href="#panel">Panel</a><a href="#conectar">Conectar</a><a href="#descargar">Descargar</a></nav>
       </header>
 

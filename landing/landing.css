@@ -67,3 +67,8 @@ html { scroll-behavior: smooth; }
   .l-downloads li { padding: 12px 18px; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+.l-brand { display: flex; align-items: baseline; gap: 4px 14px; margin: 0; }
+.l-by { display: inline-flex; align-items: center; gap: 5px; padding-block: 8px; font-size: 15px; color: var(--soft); text-decoration: none; }
+.l-by:hover { color: var(--ink); text-decoration: underline; }
+@media (max-width: 560px) { .l-top { height: 92px; } .l-brand { flex-direction: column; } .l-by { padding-block: 2px 6px; } }
