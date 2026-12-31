@@ -102,6 +102,19 @@ main { flex: 1; min-height: 0; }
 .hero { position: relative; padding: 18px 22px 20px; gap: 12px; }
 .dress { position: absolute; top: 14px; right: 18px; z-index: 1; padding: .2rem .6rem; border-radius: 4px; color: var(--soft); font-size: .8125rem; }
 .dress:hover { background: var(--raised); color: var(--ink); }
+.keepsake { position: absolute; top: 14px; left: 18px; z-index: 1; padding: .3rem .75rem; font-size: .875rem; }
+.year-card { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 36px; align-items: start; }
+.year-card canvas { display: block; height: min(640px, calc(100dvh - 130px)); aspect-ratio: 9 / 16; }
+.year-card fieldset { border: 0; padding: 0; min-width: 0; margin: 20px 0 22px; }
+.year-card legend { padding: 0; margin-bottom: 6px; }
+.year-card input[type='text'] { width: 100%; margin-top: 6px; padding: .5rem .65rem; background: var(--bg); border: 1px solid #4a569b; border-radius: 4px; }
+.feats label { display: flex; gap: .7rem; padding: .45rem .7rem; border-radius: 4px; cursor: pointer; }
+.feats label:hover { background: var(--card-hover); }
+.feats label:has(:checked) { background: var(--raised); }
+.feats input { flex: none; accent-color: var(--gold); margin-top: .3rem; }
+.feats small { display: block; color: var(--soft); font-size: .8125rem; }
+.year-card .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.year-card .actions + p { margin-top: 12px; }
 .portrait { flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; }
 .portrait canvas { display: block; image-rendering: pixelated; }
 .who { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 2px 1rem; }
@@ -487,6 +500,8 @@ dialog:has(.wizard) { width: min(620px, calc(100vw - 32px)); }
   .hero-detail { min-height: 0; gap: 20px; }
   .hero-detail .portrait { height: 190px; }
   .panel { grid-template: 'personaje' 470px 'calendario' 250px 'consejo' 230px 'misiones' 210px 'semanas' 220px 'musculos' 200px 'marcas' 200px 'bitacora' 200px / minmax(0, 1fr); }
+  .year-card { grid-template-columns: minmax(0, 1fr); }
+  .year-card canvas { height: auto; width: min(100%, 300px); margin: auto; }
   .settings, .stack, .goals, .fields, .split { grid-template-columns: minmax(0, 1fr); }
   .hbars.two { gap: 2px 14px; }
   .hbars.two .hbar { grid-template-columns: 4.9rem 1fr 1.9rem; }

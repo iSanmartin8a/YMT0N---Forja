@@ -1,3 +1,4 @@
+import { cardSeason } from '../core/card.ts';
 import { GOALS } from '../core/goals.ts';
 import { RANKS } from '../core/levels.ts';
 import type { Model } from '../core/model.ts';
@@ -10,7 +11,8 @@ import { Bar, Card, Detail, monthName, n0, plural, weekdayDate } from './ui.tsx'
 
 export type Open = { id: DetailId; tab?: DetailProps['tab'] } | null;
 
-export function Panel({ m, settings, call, open, setOpen }: { m: Model; settings: Settings; call: Call; open: Open; setOpen: (o: Open) => void }) {
+/** `whole`: los datos son de verdad y están completos, así que se puede sacar el cromo del año. */
+export function Panel({ m, settings, call, open, setOpen, whole = false }: { m: Model; settings: Settings; call: Call; open: Open; setOpen: (o: Open) => void; whole?: boolean }) {
   const { name, look } = settings;
   const title = (id: DetailId) => (id === 'semanas' && m.goal.targets.km ? 'Tiempo y kilómetros' : DETAILS[id].title);
   const card = (id: DetailId) => ({ area: id, title: title(id), onOpen: () => setOpen({ id }) });
@@ -23,6 +25,9 @@ export function Panel({ m, settings, call, open, setOpen }: { m: Model; settings
       <div className="panel">
         <section className="card hero" style={{ gridArea: 'personaje' }} onClick={() => setOpen({ id: 'personaje' })} aria-label="Personaje">
           <button className="dress" aria-haspopup="dialog" onClick={(e) => { e.stopPropagation(); setOpen({ id: 'personaje', tab: 'aspecto' }); }}>Personalizar</button>
+          {whole && cardSeason(m.today) && year.trained > 0 && (
+            <button className="btn keepsake" aria-haspopup="dialog" onClick={(e) => { e.stopPropagation(); setOpen({ id: 'cromo' }); }}>Tu cromo de {year.year}</button>
+          )}
           <Portrait goal={m.goal.goal} rank={m.rank} streak={m.streak.current} look={look} />
           <div className="who">
             <h2><button aria-haspopup="dialog">{name || 'Tu personaje'}</button></h2>

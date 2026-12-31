@@ -128,6 +128,8 @@ cambiar una regla recalcula todo el historial.
 - **Racha.** Semanas seguidas, de lunes a domingo, con el mínimo de días que elijas. La semana en curso no la rompe.
 - **Retos.** Citas con fecha que apuntas en el calendario (`data/challenges.json`). Se dan por conseguidos solos
   con un entreno de ese día, del mismo deporte y con al menos el 95 % de la distancia. No dan XP.
+- **Cromo del año.** Del 17 al 31 de diciembre sale un botón junto al personaje para guardar una imagen de 1080 × 1920
+  con el nivel, los días entrenados y el logro que elijas (`src/core/card.ts` y `src/ui/card.ts`). Con datos de ejemplo no sale.
 - **Objetivos.** Cada uno vale desde su fecha, así que cambiarlo no reescribe semanas pasadas.
 - **Kilómetros.** El cardio se mide en minutos (sirve para mezclar deportes) o en kilómetros de un deporte, con
   metas por semana, mes y año (`src/core/distance.ts`). Cada mes y cada año usan la meta que hubiera al acabar;

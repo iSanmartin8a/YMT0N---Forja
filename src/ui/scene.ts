@@ -110,6 +110,7 @@ const GEAR: Gear[] = [
 const clothOf = (goal: GoalId, look: Look): Tone => (look.cloth === 'objetivo' ? GOAL_CLOTH[goal] : CLOTH[look.cloth]);
 export const skinColor = (id: Look['skin']): string => SKIN[id][1];
 export const hairColor = (id: Look['hairColor']): string => HAIR[id][1];
+export const clothTones = (goal: GoalId, look: Look): readonly [string, string, string] => clothOf(goal, look);
 export const clothColor = (id: Look['cloth'], goal: GoalId): string => (id === 'objetivo' ? GOAL_CLOTH[goal] : CLOTH[id])[1];
 
 const mix = (a: string, b: string): string => {
@@ -119,7 +120,7 @@ const mix = (a: string, b: string): string => {
 
 type Px = (x: number, y: number, w: number, h: number, color: string) => void;
 
-export function draw(c: CanvasRenderingContext2D, s: SceneState, frame: number): void {
+export function draw(c: CanvasRenderingContext2D, s: SceneState, frame: number, halo = true): void {
   c.clearRect(0, 0, W, H);
   const px: Px = (x, y, w, h, color) => { c.fillStyle = color; c.fillRect(x, y, w, h); };
   const x = (W - HERO_W) / 2;
@@ -127,7 +128,7 @@ export function draw(c: CanvasRenderingContext2D, s: SceneState, frame: number):
 
   // Halo tramado del color de la ropa: separa al personaje del fondo sin paisaje.
   c.globalAlpha = 0.3;
-  for (let dy = -20; dy <= 20; dy++) for (let dx = -20; dx <= 20; dx++) {
+  if (halo) for (let dy = -20; dy <= 20; dy++) for (let dx = -20; dx <= 20; dx++) {
     const d = Math.hypot(dx, dy);
     if (d > 20 || (dx + dy) % 2) continue;
     if (d > 15 && (dx - dy) % 4) continue;

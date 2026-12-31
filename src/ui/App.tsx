@@ -125,10 +125,12 @@ export function App() {
   const settings = useMemo(() => state?.settings ?? defaultSettings(), [state]);
   const model = useMemo(() => buildModel(demo ? demoWorkouts(today) : workouts, settings, today, state?.challenges), [demo, workouts, settings, today, state?.challenges]);
 
-  // Avisos de nivel y de año nuevo, solo con los datos completos: si los de Strava han
-  // caducado, el nivel baja hasta que se vuelven a traer.
+  // Si los datos de Strava han caducado, el nivel baja hasta que se vuelven a traer.
+  const whole = !!state && !demo && !(state.strava.connected && !state.strava.lastSync);
+
+  // Avisos de nivel y de año nuevo, solo con los datos completos.
   useEffect(() => {
-    if (!state || demo || (state.strava.connected && !state.strava.lastSync)) return;
+    if (!whole) return;
     const [now, last] = model.seasons;
     const [year, level] = (localStorage.getItem('forja-temporada') ?? '0:0').split(':').map(Number) as [number, number];
     if (year === now!.year && now!.level <= level) return;
@@ -140,7 +142,7 @@ export function App() {
     } else if (year && last?.xp) {
       say(`Empieza la temporada ${now!.year} desde el nivel 1. En ${last.year} llegaste al ${last.level}, ${RANKS[rankOf(last.level)]!.name}.`);
     }
-  }, [state, demo, model.seasons]);
+  }, [whole, model.seasons]);
 
   const go = (v: 'panel' | 'ajustes') => { setView(v); history.replaceState(null, '', v === 'ajustes' ? '/#ajustes' : '/'); scrollTo(0, 0); };
   const connected = state?.hevy.connected || state?.strava.connected;
@@ -183,7 +185,7 @@ export function App() {
         {state && (view === 'ajustes'
           ? <SettingsView state={state} settings={settings} today={today} busy={busy} call={call} />
           : web && view === 'privacidad' ? <Privacy contact={web.contact} />
-          : <Panel m={model} settings={settings} call={call} open={open} setOpen={setOpen} />)}
+          : <Panel m={model} settings={settings} call={call} open={open} setOpen={setOpen} whole={whole} />)}
       </main>
 
       <div aria-live="polite">

@@ -6,6 +6,7 @@ import { GOALS } from '../core/goals.ts';
 import { MISSION_XP } from '../core/model.ts';
 import { GROUPS, KIND, type Challenge } from '../core/types.ts';
 import { Ahead, ChallengeForm, ChallengeList, type Draft } from './Challenges.tsx';
+import { CardDetail } from './CardDetail.tsx';
 import { HeroDetail, type DetailProps } from './Hero.tsx';
 import { change, entryFacts, kg, kmFacts, Legend, missionFacts, MonthColumns, MonthGrid, MuscleBar, Ring, Spark, Tone, verdict, weekRange, WeekColumns } from './parts.tsx';
 import { Bar, fullDate, hours, monthName, n0, n1, plural, Seg } from './ui.tsx';
@@ -227,6 +228,7 @@ const Missions: Body = ({ m }) => (
 
 export const DETAILS = {
   personaje: { title: 'Personaje', Body: HeroDetail },
+  cromo: { title: 'Tu cromo del año', Body: CardDetail },
   calendario: { title: 'Calendario', Body: Calendar },
   consejo: { title: '¿Entreno bien?', Body: Advice },
   semanas: { title: 'Tiempo por semana', Body: Weeks },
